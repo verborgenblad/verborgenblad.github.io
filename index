@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Verborgen Blad</title>
+
+<style>
+
+body{
+    background:#232323;
+    color:#F3E6D2;
+    font-family: Georgia, serif;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    text-align:center;
+    margin:0;
+}
+
+div{
+    max-width:600px;
+    padding:40px;
+}
+
+h1{
+    font-size:3em;
+}
+
+p{
+    font-size:1.4em;
+    line-height:1.6;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div>
+
+<h1>🌫️ Je hebt het verborgen blad gevonden...</h1>
+
+<p>
+Bedankt dat je samen met Dante<br>
+op reis bent gegaan.
+</p>
+
+<p>
+Misschien zie jij vanaf vandaag<br>
+ook een beetje meer kleur.
+</p>
+
+🌈
+
+</div>
+
+</body>
+</html>
