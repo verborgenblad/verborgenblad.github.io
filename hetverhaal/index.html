@@ -8,7 +8,7 @@
 
   <style>
     :root {
-      --app-height: 100dvh;
+      --vh: 1vh;
     }
 
     * { box-sizing: border-box; }
@@ -29,91 +29,75 @@
 
     .viewer {
       position: fixed;
-      left: 0;
-      top: 0;
+      inset: 0;
       width: 100vw;
-      height: var(--app-height);
+      height: calc(var(--vh) * 100);
       overflow: hidden;
       background: #000;
       touch-action: none;
-      display: grid;
-      place-items: center;
+    }
+
+    .canvas {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
     }
 
     .slide {
       display: block;
-      max-width: 100%;
-      max-height: 100%;
-      width: auto;
-      height: auto;
+      width: 100%;
+      height: 100%;
       object-fit: contain;
-      object-position: center;
-      transform-origin: center center;
+      object-position: 50% 50%;
+      transform-origin: 50% 50%;
       transform: translate3d(0, 0, 0) scale(1);
       will-change: transform;
       user-select: none;
       -webkit-user-drag: none;
       opacity: 0;
       transition: opacity .9s ease;
+      pointer-events: none;
     }
 
-    .slide.visible {
-      opacity: 1;
-    }
-
-    .counter,
-    .fullscreen {
-      position: fixed;
-      z-index: 10;
-      color: rgba(255,255,255,.80);
-      background: rgba(0,0,0,.32);
-      border: 1px solid rgba(255,255,255,.12);
-      border-radius: 999px;
-      backdrop-filter: blur(5px);
-      -webkit-backdrop-filter: blur(5px);
-      transition: opacity .35s ease;
-    }
+    .slide.visible { opacity: 1; }
 
     .counter {
+      position: fixed;
       right: max(14px, env(safe-area-inset-right));
       bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 5;
+      color: rgba(255,255,255,.78);
+      background: rgba(0,0,0,.30);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
       padding: .34rem .64rem;
       font-size: .78rem;
       line-height: 1;
       letter-spacing: .04em;
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
       pointer-events: none;
+      transition: opacity .35s ease;
     }
 
-    .fullscreen {
-      left: max(14px, env(safe-area-inset-left));
-      bottom: max(14px, env(safe-area-inset-bottom));
-      width: 2.45rem;
-      height: 2.45rem;
-      padding: 0;
-      cursor: pointer;
-      font-size: 1.15rem;
-      line-height: 1;
-    }
-
-    .hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
+    .counter.hidden { opacity: 0; }
 
     @media (prefers-reduced-motion: reduce) {
-      .slide {
-        transition: opacity .2s linear;
-      }
+      .slide { transition: opacity .2s linear; }
     }
   </style>
 </head>
 
 <body>
   <main id="viewer" class="viewer" aria-live="polite">
-    <img id="slide" class="slide" src="" alt="">
+    <div class="canvas">
+      <img id="slide" class="slide" src="" alt="">
+    </div>
   </main>
 
-  <button id="fullscreen" class="fullscreen" aria-label="Volledig scherm">⛶</button>
   <div id="counter" class="counter">1 / 16</div>
 
   <script>
@@ -139,56 +123,39 @@
     const viewer = document.getElementById("viewer");
     const image = document.getElementById("slide");
     const counter = document.getElementById("counter");
-    const fullscreenButton = document.getElementById("fullscreen");
 
     let index = 0;
     let scale = 1;
     let panX = 0;
     let panY = 0;
-
     let pointers = new Map();
     let gesture = null;
     let lastTap = { time: 0, x: 0, y: 0 };
     let counterTimer;
-    let controlsTimer;
 
     const MIN_SCALE = 1;
     const MAX_SCALE = 4;
 
-    function setVisibleHeight() {
-      const height = window.visualViewport
-        ? window.visualViewport.height
-        : window.innerHeight;
-
-      document.documentElement.style.setProperty("--app-height", `${height}px`);
+    function updateViewportHeight() {
+      const h = window.visualViewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty("--vh", `${h * 0.01}px`);
       clampPan();
       applyTransform(false);
     }
 
-    function fittedImageSize() {
+    function renderedBaseSize() {
       const vw = viewer.clientWidth;
       const vh = viewer.clientHeight;
-
-      if (!image.naturalWidth || !image.naturalHeight) {
-        return { width: vw, height: vh };
-      }
-
-      const fit = Math.min(
-        vw / image.naturalWidth,
-        vh / image.naturalHeight
-      );
-
-      return {
-        width: image.naturalWidth * fit,
-        height: image.naturalHeight * fit
-      };
+      const iw = image.naturalWidth || vw;
+      const ih = image.naturalHeight || vh;
+      const ratio = Math.min(vw / iw, vh / ih);
+      return { width: iw * ratio, height: ih * ratio };
     }
 
     function clampPan() {
-      const base = fittedImageSize();
+      const base = renderedBaseSize();
       const maxX = Math.max(0, (base.width * scale - viewer.clientWidth) / 2);
       const maxY = Math.max(0, (base.height * scale - viewer.clientHeight) / 2);
-
       panX = Math.max(-maxX, Math.min(maxX, panX));
       panY = Math.max(-maxY, Math.min(maxY, panY));
     }
@@ -197,9 +164,7 @@
       image.style.transition = animate
         ? "opacity .9s ease, transform .25s ease"
         : "opacity .9s ease";
-
-      image.style.transform =
-        `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+      image.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
     }
 
     function resetZoom(animate = false) {
@@ -209,15 +174,10 @@
       applyTransform(animate);
     }
 
-    function showControls() {
+    function showCounter() {
       counter.classList.remove("hidden");
-      fullscreenButton.classList.remove("hidden");
-
       clearTimeout(counterTimer);
-      clearTimeout(controlsTimer);
-
       counterTimer = setTimeout(() => counter.classList.add("hidden"), 1700);
-      controlsTimer = setTimeout(() => fullscreenButton.classList.add("hidden"), 2800);
     }
 
     function preloadAround() {
@@ -239,14 +199,14 @@
         counter.textContent = `${index + 1} / ${slides.length}`;
 
         requestAnimationFrame(() => {
-          applyTransform(false);
+          updateViewportHeight();
+          resetZoom(false);
           image.classList.add("visible");
         });
 
-        showControls();
+        showCounter();
         preloadAround();
       };
-
       nextImage.src = slides[index];
     }
 
@@ -261,7 +221,6 @@
     viewer.addEventListener("pointerdown", event => {
       viewer.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-
       const points = pointerList();
 
       if (points.length === 1) {
@@ -273,9 +232,7 @@
           baseY: panY,
           moved: false
         };
-      }
-
-      if (points.length === 2) {
+      } else if (points.length === 2) {
         gesture = {
           type: "pinch",
           startDistance: pointDistance(points[0], points[1]),
@@ -288,44 +245,29 @@
 
     viewer.addEventListener("pointermove", event => {
       if (!pointers.has(event.pointerId)) return;
-
-      pointers.set(event.pointerId, {
-        x: event.clientX,
-        y: event.clientY
-      });
-
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const points = pointerList();
 
       if (points.length === 2 && gesture?.type === "pinch") {
         const currentDistance = pointDistance(points[0], points[1]);
         scale = Math.max(
           MIN_SCALE,
-          Math.min(
-            MAX_SCALE,
-            gesture.startScale * currentDistance / gesture.startDistance
-          )
+          Math.min(MAX_SCALE, gesture.startScale * currentDistance / gesture.startDistance)
         );
 
-        /*
-          Bewust vanuit het midden zoomen:
-          pan blijft gelijk en de afbeelding groeit rond het centrum.
-        */
         panX = gesture.baseX;
         panY = gesture.baseY;
-
         clampPan();
         applyTransform(false);
         return;
       }
 
       if (points.length === 1 && gesture?.type === "single") {
-        const point = points[0];
-        const dx = point.x - gesture.startX;
-        const dy = point.y - gesture.startY;
+        const p = points[0];
+        const dx = p.x - gesture.startX;
+        const dy = p.y - gesture.startY;
 
-        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-          gesture.moved = true;
-        }
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) gesture.moved = true;
 
         if (scale > 1) {
           panX = gesture.baseX + dx;
@@ -357,9 +299,8 @@
 
       if (pointers.size > 0) return;
 
-      if (scale < 1.02) {
-        resetZoom(true);
-      } else {
+      if (scale < 1.02) resetZoom(true);
+      else {
         clampPan();
         applyTransform(true);
       }
@@ -377,29 +318,20 @@
             Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 35;
 
           if (doubleTap) {
-            if (scale > 1) {
-              resetZoom(true);
-            } else {
+            if (scale > 1) resetZoom(true);
+            else {
               scale = 2.2;
               panX = 0;
               panY = 0;
               clampPan();
               applyTransform(true);
             }
-
             lastTap.time = 0;
           } else {
-            lastTap = {
-              time: now,
-              x: event.clientX,
-              y: event.clientY
-            };
-
+            lastTap = { time: now, x: event.clientX, y: event.clientY };
             setTimeout(() => {
               if (lastTap.time === now && scale === 1) {
                 showSlide(index + (event.clientX > window.innerWidth / 2 ? 1 : -1));
-              } else {
-                showControls();
               }
             }, 330);
           }
@@ -414,7 +346,6 @@
 
     viewer.addEventListener("wheel", event => {
       event.preventDefault();
-
       const factor = Math.exp(-event.deltaY * 0.0015);
       scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale * factor));
 
@@ -425,7 +356,7 @@
 
       clampPan();
       applyTransform(false);
-      showControls();
+      showCounter();
     }, { passive: false });
 
     document.addEventListener("keydown", event => {
@@ -434,41 +365,19 @@
       if (event.key === "Escape") resetZoom(true);
     });
 
-    fullscreenButton.addEventListener("click", async event => {
-      event.stopPropagation();
-
-      try {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-          await document.documentElement.requestFullscreen();
-        } else if (document.fullscreenElement && document.exitFullscreen) {
-          await document.exitFullscreen();
-        }
-      } catch (error) {
-        /*
-          Sommige mobiele browsers ondersteunen fullscreen niet.
-          De pagina blijft dan wel correct binnen het zichtbare scherm passen.
-        */
-      }
-
-      setTimeout(setVisibleHeight, 150);
-    });
-
-    window.addEventListener("resize", setVisibleHeight);
+    window.addEventListener("resize", updateViewportHeight);
     window.addEventListener("orientationchange", () => {
-      setTimeout(setVisibleHeight, 250);
-      setTimeout(setVisibleHeight, 700);
+      setTimeout(updateViewportHeight, 100);
+      setTimeout(updateViewportHeight, 400);
+      setTimeout(updateViewportHeight, 900);
     });
 
     if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", setVisibleHeight);
-      window.visualViewport.addEventListener("scroll", setVisibleHeight);
+      window.visualViewport.addEventListener("resize", updateViewportHeight);
+      window.visualViewport.addEventListener("scroll", updateViewportHeight);
     }
 
-    document.addEventListener("fullscreenchange", () => {
-      setTimeout(setVisibleHeight, 100);
-    });
-
-    setVisibleHeight();
+    updateViewportHeight();
     showSlide(0);
   </script>
 </body>
