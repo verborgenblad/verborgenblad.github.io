@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Dante's Kleurenland — Het verhaal</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+    body { font-family: Georgia, "Times New Roman", serif; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+    .viewer { position: fixed; inset: 0; display: grid; place-items: center; background: #000; }
+    .slide { width: 100vw; height: 100vh; object-fit: contain; object-position: center; opacity: 0; transform: scale(1.008); transition: opacity 1.1s ease, transform 1.1s ease; user-select: none; -webkit-user-drag: none; }
+    .slide.visible { opacity: 1; transform: scale(1); }
+    .tap-zone { position: fixed; top: 0; bottom: 0; width: 42vw; border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 2; }
+    .tap-zone.left { left: 0; }
+    .tap-zone.right { right: 0; }
+    .counter { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 3; color: rgba(255,255,255,.78); background: rgba(0,0,0,.30); border: 1px solid rgba(255,255,255,.10); border-radius: 999px; padding: .32rem .62rem; font: 500 .78rem/1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing: .04em; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); pointer-events: none; transition: opacity .35s ease; }
+    .counter.hidden { opacity: 0; }
+    @media (prefers-reduced-motion: reduce) { .slide { transition: opacity .2s linear; transform: none; } }
+  </style>
+</head>
+<body>
+  <main class="viewer" aria-live="polite"><img id="slide" class="slide" src="" alt=""></main>
+  <button class="tap-zone left" id="previous" aria-label="Vorige afbeelding"></button>
+  <button class="tap-zone right" id="next" aria-label="Volgende afbeelding"></button>
+  <div class="counter" id="counter">1 / 16</div>
+  <script>
+    const slides = Array.from({length:16}, (_,i) => `../images/slide-${String(i+1).padStart(2,'0')}.jpg`);
+    let index = 0, startX = 0, startY = 0, counterTimer;
+    const image = document.getElementById('slide');
+    const counter = document.getElementById('counter');
+    function showCounter(){ counter.classList.remove('hidden'); clearTimeout(counterTimer); counterTimer=setTimeout(()=>counter.classList.add('hidden'),1800); }
+    function preloadAround(){ [-1,1].forEach(offset=>{ const p=new Image(); p.src=slides[(index+offset+slides.length)%slides.length]; }); }
+    function showSlide(newIndex){ index=(newIndex+slides.length)%slides.length; image.classList.remove('visible'); const nextImage=new Image(); nextImage.onload=()=>{ image.src=nextImage.src; image.alt=`Pagina ${index+1} van ${slides.length}`; counter.textContent=`${index+1} / ${slides.length}`; requestAnimationFrame(()=>requestAnimationFrame(()=>image.classList.add('visible'))); showCounter(); preloadAround(); }; nextImage.src=slides[index]; }
+    document.getElementById('previous').addEventListener('click',()=>showSlide(index-1));
+    document.getElementById('next').addEventListener('click',()=>showSlide(index+1));
+    document.addEventListener('keydown',e=>{ if(e.key==='ArrowLeft')showSlide(index-1); if(e.key==='ArrowRight'||e.key===' ')showSlide(index+1); });
+    document.addEventListener('touchstart',e=>{ const t=e.changedTouches[0]; startX=t.clientX; startY=t.clientY; },{passive:true});
+    document.addEventListener('touchend',e=>{ const t=e.changedTouches[0]; const dx=t.clientX-startX, dy=t.clientY-startY; if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))showSlide(index+(dx<0?1:-1)); },{passive:true});
+    showSlide(0);
+  </script>
+</body>
+</html>
